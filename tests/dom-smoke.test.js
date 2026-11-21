@@ -88,3 +88,52 @@ test('desktop Pygame companion script and sprite assets exist alongside web buil
   assert.ok(fs.existsSync(path.join(root, 'assets/capacitor_orb.png')));
   assert.ok(fs.existsSync(path.join(root, 'assets/emp_hazard.png')));
 });
+
+const mainPy = fs.readFileSync(path.join(root, 'main.py'), 'utf8');
+
+test('WCAG 2.1.4: character-key shortcuts can be switched off', () => {
+  assert.match(html, /id="keys"[^>]*role="switch"/);
+  assert.match(html, /keysEnabled/);
+  assert.match(html, /CHAR_CODES\s*=\s*new Set\(\[?"KeyW"/);
+  assert.match(html, /!keysEnabled\s*&&\s*CHAR_CODES\.has\(e\.code\)/);
+});
+
+test('title stands alone: no tagline or helper paragraph under the h1', () => {
+  const h1Match = html.match(/<h1>[\s\S]*?<\/h1>/);
+  assert.ok(h1Match);
+  const after = html.slice(h1Match.index + h1Match[0].length, h1Match.index + h1Match[0].length + 400);
+  assert.ok(!/<p\b/.test(after.split('</div>')[0]), 'helper paragraph directly under h1');
+  assert.ok(!/class="[^"]*tagline/.test(html), 'tagline element still present');
+});
+
+test('every CSS custom property referenced is defined in the stylesheet', () => {
+  const styleBlock = (html.match(/<style[\s\S]*?<\/style>/) || [''])[0];
+  const defined = new Set([...styleBlock.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map(m => m[1]));
+  const used = [...styleBlock.matchAll(/var\((--[a-z0-9-]+)\)/gi)].map(m => m[1]);
+  for (const prop of used) {
+    assert.ok(defined.has(prop), `CSS uses undefined custom property ${prop}`);
+  }
+});
+
+test('clock presets lock outside the ready state and smooth scrolling stays banned', () => {
+  assert.match(html, /function setClock\(idx\)\s*{\s*if \(mode !== "ready"\) return;/);
+  assert.ok(!/scroll-behavior\s*:\s*smooth/.test(html));
+});
+
+test('polarity flips are announced to the live region', () => {
+  assert.match(html, /flipPolarity\(\)\s*{[\s\S]*?announce\(`Polarity/);
+});
+
+test('main.py gameplay guards match the web build', () => {
+  assert.match(mainPy, /for _ in range\(300\):/, 'spawn_orb must bound retries');
+  assert.match(mainPy, /for _ in range\(30\):[\s\S]*?>= 6/, 'spawn_emp must keep min distance from head');
+  assert.match(mainPy, /in self\.portals:\s*\n\s*continue/, 'magnetic pull must skip portal cells');
+  assert.match(mainPy, /POS_COLOR if ring\["polarity"\] > 0 else NEG_COLOR/, 'negative EMP rings must use amber');
+  assert.match(mainPy, /self\.sprites\s*=/, 'sprite assets must be wired into draw');
+});
+
+test('README claims match the actual release and dash multiplier', () => {
+  assert.ok(!/snek-volt-macos|snek-volt-linux/.test(readme), 'README claims unreleased executables');
+  assert.match(readme, /~1\.75x/, 'README must state the real ~1.75x dash multiplier');
+  assert.ok(!/sprint at `?2x`? grid speed|\(`2x` speed\)/.test(readme));
+});

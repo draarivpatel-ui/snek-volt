@@ -4,7 +4,7 @@ Snek Volt - Electromagnetic Circuit Snake written in Python & Pygame.
 Custom Gameplay Mechanics:
 1. Polarity Reversal (SPACE): Toggle between Positive (+, Cyan) and Negative (-, Amber)
    charge. Opposite-polarity Capacitor Orbs attract toward the head within 3 tiles.
-2. Overclock Dash (LEFT SHIFT): Consume stored charge to sprint at 2x speed and
+2. Overclock Dash (LEFT SHIFT): Consume stored charge to sprint at ~1.75x speed and
    lay down conductive copper traces across dead zones.
 3. Phase Relay Portals: Paired circuit vias that teleport the snake across the board
    while preserving velocity and polarity.
@@ -54,8 +54,14 @@ class SnekVoltGame:
         pygame.display.set_caption("Snek Volt - Electromagnetic Circuit Snake")
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.SysFont("menlo,consolas,monospace", 18, bold=True)
-        self.big_font = pygame.font.SysFont("menlo,consolas,monospace", 34, bold=True)
+        self.font = pygame.font.SysFont(["menlo", "consolas", "monospace"], 18, bold=True)
+        self.big_font = pygame.font.SysFont(["menlo", "consolas", "monospace"], 34, bold=True)
+        self.sprites = {
+            "orb": load_or_build_sprite("capacitor_orb.png", POS_COLOR, CELL),
+            "portal": load_or_build_sprite("relay_gate.png", PORTAL_A, CELL),
+            "head": load_or_build_sprite("head_sprite.png", POS_COLOR, CELL),
+            "emp": load_or_build_sprite("emp_hazard.png", EMP_COLOR, 12),
+        }
         self.reset()
 
     def reset(self):
@@ -78,7 +84,7 @@ class SnekVoltGame:
 
     def spawn_orb(self):
         occupied = set(self.snake) | set(self.portals) | {(o["x"], o["y"]) for o in self.orbs}
-        while True:
+        for _ in range(300):
             x = random.randint(1, GRID_W - 2)
             y = random.randint(1, GRID_H - 2)
             if (x, y) not in occupied:
@@ -91,8 +97,16 @@ class SnekVoltGame:
                 break
 
     def spawn_emp(self):
-        x = random.randint(4, GRID_W - 5)
-        y = random.randint(4, GRID_H - 5)
+        hx, hy = self.snake[0]
+        x = y = None
+        for _ in range(30):
+            tx = random.randint(4, GRID_W - 5)
+            ty = random.randint(4, GRID_H - 5)
+            if abs(tx - hx) + abs(ty - hy) >= 6:
+                x, y = tx, ty
+                break
+        if x is None:
+            return
         self.emp_rings.append({
             "x": x,
             "y": y,
@@ -111,8 +125,13 @@ class SnekVoltGame:
             if dist <= 3 and dist > 0 and orb["polarity"] != self.polarity:
                 step_x = 1 if dx > 0 else (-1 if dx < 0 else 0)
                 step_y = 1 if dy > 0 else (-1 if dy < 0 else 0)
-                orb["x"] = max(0, min(GRID_W - 1, orb["x"] + step_x))
-                orb["y"] = max(0, min(GRID_H - 1, orb["y"] + step_y))
+                nx = max(0, min(GRID_W - 1, orb["x"] + step_x))
+                ny = max(0, min(GRID_H - 1, orb["y"] + step_y))
+                # Orbs must never rest on a portal cell: the head teleports
+                # through portals and can never eat them there.
+                if (nx, ny) in self.portals:
+                    continue
+                orb["x"], orb["y"] = nx, ny
 
     def step_grid(self):
         if self.game_over:
@@ -213,6 +232,7 @@ class SnekVoltGame:
             col = PORTAL_A if idx == 0 else PORTAL_B
             center = (px * CELL + CELL // 2, HUD_H + py * CELL + CELL // 2)
             pygame.draw.circle(self.screen, col, center, CELL // 2 - 1, 3)
+            self.screen.blit(self.sprites["portal"], self.sprites["portal"].get_rect(center=center))
             pygame.draw.circle(self.screen, (255, 255, 255), center, 5)
 
         # Draw Capacitor Orbs
@@ -220,15 +240,17 @@ class SnekVoltGame:
             col = POS_COLOR if orb["polarity"] > 0 else NEG_COLOR
             center = (orb["x"] * CELL + CELL // 2, HUD_H + orb["y"] * CELL + CELL // 2)
             pygame.draw.circle(self.screen, col, center, CELL // 2 - 3)
+            self.screen.blit(self.sprites["orb"], self.sprites["orb"].get_rect(center=center))
             sign = "+" if orb["polarity"] > 0 else "-"
             lbl = self.font.render(sign, True, BG_DARK)
             self.screen.blit(lbl, lbl.get_rect(center=center))
 
         # Draw EMP Surge Rings
         for ring in self.emp_rings:
-            col = POS_COLOR if ring["polarity"] > 0 else EMP_COLOR
+            col = POS_COLOR if ring["polarity"] > 0 else NEG_COLOR
             center = (int(ring["x"] * CELL + CELL // 2), int(HUD_H + ring["y"] * CELL + CELL // 2))
             pygame.draw.circle(self.screen, col, center, int(ring["radius"] * CELL), 2)
+            self.screen.blit(self.sprites["emp"], self.sprites["emp"].get_rect(center=center))
 
         # Draw Snake
         active_col = POS_COLOR if self.polarity > 0 else NEG_COLOR
@@ -236,6 +258,8 @@ class SnekVoltGame:
             rect = pygame.Rect(sx * CELL + 2, HUD_H + sy * CELL + 2, CELL - 4, CELL - 4)
             col = active_col if i == 0 else (max(20, active_col[0] - i * 4), max(40, active_col[1] - i * 4), max(60, active_col[2] - i * 3))
             pygame.draw.rect(self.screen, col, rect, border_radius=7 if i == 0 else 4)
+            if i == 0:
+                self.screen.blit(self.sprites["head"], self.sprites["head"].get_rect(center=rect.center))
 
         # Draw HUD
         pygame.draw.rect(self.screen, (16, 22, 36), (0, 0, WIDTH, HUD_H))

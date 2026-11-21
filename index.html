@@ -97,7 +97,7 @@
 
     :focus { outline: none; }
     :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-      .skip-link { position: absolute; left: 16px; top: -60px; background: var(--surface-hi); color: var(--ink); border: 1px solid var(--focus); padding: 8px 14px; border-radius: 6px; font: 600 0.875rem var(--font-ui); text-decoration: none; z-index: 30; }
+      .skip-link { position: absolute; left: 16px; top: -60px; background: var(--raised); color: var(--ink); border: 1px solid var(--focus); padding: 8px 14px; border-radius: 6px; font: 600 0.875rem var(--font-ui); text-decoration: none; z-index: 30; }
       .skip-link:focus, .skip-link:focus-visible { top: 12px; }
 
     .sr-only {
@@ -134,13 +134,6 @@
       min-width: 0;
     }
     .masthead h1 span { color: var(--copper-hi); }
-    .tagline {
-      margin: var(--space-1) 0 0;
-      max-width: 52ch;
-      color: var(--ink-dim);
-      font-size: 0.9375rem;
-      text-wrap: balance;
-    }
     .toggles { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
     /* Buttons: one component, every state */
@@ -378,10 +371,10 @@
     <header class="masthead">
       <div>
         <h1>Snek <span>Volt</span></h1>
-        <p class="tagline">Steer a live copper trace. Flip charge to pull in capacitors, overclock to sprint, and absorb EMP rings.</p>
       </div>
       <div class="toggles">
         <button type="button" class="btn" id="sound" role="switch" aria-checked="false"><span class="led" aria-hidden="true"></span><span id="sound-label">Sound off</span></button>
+        <button type="button" class="btn" id="keys" role="switch" aria-checked="true"><span class="led" aria-hidden="true"></span><span id="keys-label">Keys on</span></button>
         <button type="button" class="btn" id="pause" disabled>Pause</button>
       </div>
     </header>
@@ -521,6 +514,7 @@
       roRail: $("ro-rail"), roRipple: $("ro-ripple"), roClock: $("ro-clock"),
       overlay: $("overlay"), ovTitle: $("ov-title"), ovText: $("ov-text"), ovAction: $("ov-action"),
       sound: $("sound"), soundLabel: $("sound-label"), pause: $("pause"),
+      keys: $("keys"), keysLabel: $("keys-label"),
       status: $("status"), clockHint: $("clock-hint"),
       btnPol: $("btn-pol"), btnDash: $("btn-dash")
     };
@@ -553,6 +547,11 @@
     let clockIdx = 1;
     let snake, dir, queue, polarity, score, charge, dashLock, orbs, rings, traces, newBest;
     let accum = 0, animT = 0, dashing = false, shiftHeld = false, touchDash = false;
+    let keysEnabled = true;
+    // WCAG 2.1.4: single-character shortcuts (letters and digits) can be
+    // switched off; arrows, Space, Shift, Enter and Escape always work.
+    const CHAR_CODES = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyP", "KeyR",
+      "Digit1", "Digit2", "Digit3", "Numpad1", "Numpad2", "Numpad3"]);
 
     const rnd = n => Math.floor(Math.random() * n);
 
@@ -841,6 +840,7 @@
       if (mode !== "run") return;
       polarity *= -1;
       emit("flip");
+      announce(`Polarity ${polarity > 0 ? "positive" : "negative"}.`);
     }
     function togglePause() {
       if (mode === "run") { mode = "paused"; announce("Paused."); }
@@ -851,8 +851,8 @@
       announce("Circuit rebooted. Ready.");
     }
     function setClock(idx) {
-      if (mode === "run" || mode === "paused") return;
-      if (idx === clockIdx && mode === "ready") return;
+      if (mode !== "ready") return;
+      if (idx === clockIdx) return;
       clockIdx = idx;
       reset();
       announce(`Clock set to ${CLOCKS[idx].mhz} megahertz.`);
@@ -867,6 +867,7 @@
 
     window.addEventListener("keydown", e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!keysEnabled && CHAR_CODES.has(e.code)) return;
       const name = KEYMAP[e.code];
       if (name) { e.preventDefault(); pushDir(name); return; }
       switch (e.code) {
@@ -921,6 +922,11 @@
     el.ovAction.addEventListener("click", primaryAction);
     el.pause.addEventListener("click", e => { togglePause(); if (e.detail > 0) el.pause.blur(); });
     clockBtns.forEach(b => b.addEventListener("click", e => { setClock(Number(b.dataset.clock)); if (e.detail > 0) b.blur(); }));
+    el.keys.addEventListener("click", e => {
+      keysEnabled = !keysEnabled;
+      announce(`Character-key shortcuts ${keysEnabled ? "on" : "off"}.`);
+      if (e.detail > 0) el.keys.blur();
+    });
     el.sound.addEventListener("click", e => {
       if (Sfx.on) { Sfx.disable(); }
       else if (!Sfx.enable()) { announce("This browser cannot play synthesized sound."); return; }
@@ -1203,20 +1209,23 @@
         setText(el.roRipple, "rip", `${Math.round(m.vpp)} mVpp`);
         el.roRail.classList.toggle("is-fault", mode === "over");
       }
-      const locked = mode === "run" || mode === "paused";
+      const locked = mode !== "ready";
       clockBtns.forEach((b, i) => {
         const on = String(i === clockIdx);
         if (b.getAttribute("aria-pressed") !== on) b.setAttribute("aria-pressed", on);
         if (b.disabled !== locked) b.disabled = locked;
       });
       setText(el.clockHint, "hint", locked ? "Locked during a run" : "Pick before a run");
-      el.pause.disabled = !locked;
+      el.pause.disabled = mode === "ready" || mode === "over";
       setText(el.pause, "pause", mode === "paused" ? "Resume" : "Pause");
       el.btnPol.disabled = mode !== "run";
       el.btnDash.disabled = mode !== "run";
       setText(el.soundLabel, "snd", Sfx.on ? "Sound on" : "Sound off");
       const soundState = String(Sfx.on);
       if (el.sound.getAttribute("aria-checked") !== soundState) el.sound.setAttribute("aria-checked", soundState);
+      setText(el.keysLabel, "keys", keysEnabled ? "Keys on" : "Keys off");
+      const keysState = String(keysEnabled);
+      if (el.keys.getAttribute("aria-checked") !== keysState) el.keys.setAttribute("aria-checked", keysState);
 
       if (hudCache.ov !== mode) {
         hudCache.ov = mode;
