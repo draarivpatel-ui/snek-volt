@@ -111,7 +111,7 @@
       padding: clamp(12px, 3vw, 32px);
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "head" "stats" "board" "controls" "scope" "clock" "keys";
+      grid-template-areas: "head" "stats" "board" "controls" "scope" "clock" "keys" "lab";
       row-gap: var(--space-3);
     }
 
@@ -205,6 +205,7 @@
     .scope { grid-area: scope; }
     .clock { grid-area: clock; }
     .keys { grid-area: keys; }
+    .lab { grid-area: lab; }
 
     /* Stats */
     .stats-grid {
@@ -343,11 +344,51 @@
     }
     @media (hover: none) { .keys { display: none; } }
 
+    /* Circuit Dynamics Lab */
+    .lab h3 { margin: 0 0 var(--space-2); font: 600 0.8125rem/1.2 var(--font-ui); color: var(--ink); font-style: normal; }
+    .lab-controls {
+      display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4);
+      align-items: end; margin-bottom: var(--space-3);
+    }
+    .lab-field { display: grid; gap: var(--space-1); font-size: 0.8125rem; color: var(--ink-dim); }
+    .lab-field input, .lab-field select {
+      min-height: 44px; padding: 0 var(--space-3);
+      font: 600 0.875rem var(--font-data); font-variant-numeric: tabular-nums;
+      color: var(--ink); background: var(--mask-900);
+      border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+    }
+    .lab-digest-line { margin: 0 0 var(--space-3); font-size: 0.8125rem; color: var(--ink-dim); }
+    .lab-digest { font: 600 0.8125rem var(--font-data); color: var(--phosphor); overflow-wrap: anywhere; }
+    .lab-table-wrap { overflow-x: auto; margin: 0 0 var(--space-3); }
+    .lab-table { width: 100%; border-collapse: collapse; font: 400 0.8125rem var(--font-data); font-variant-numeric: tabular-nums; }
+    .lab-table th, .lab-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    .lab-table th:first-child, .lab-table td:first-child { text-align: left; }
+    .lab-table thead th { color: var(--ink-dim); font-weight: 600; }
+    .lab-table tbody tr { cursor: pointer; }
+    .lab-table tbody tr[aria-current="true"] { background: var(--raised); }
+    @media (hover: hover) { .lab-table tbody tr:hover { background: var(--raised-hover); } }
+    .lab-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: var(--space-2); vertical-align: -1px; }
+    .lab-panels { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }
+    @media (min-width: 900px) { .lab-panels { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+    .lab-panel { min-width: 0; }
+    .lab-chart svg, .lab-chart > svg { display: block; width: 100%; height: auto; background: var(--scope-bg); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+    .lab-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); font: 400 0.75rem var(--font-data); color: var(--ink-dim); }
+    .lab-chart [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .lab-export { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .lab-status { margin: var(--space-2) 0 0; min-height: 1.2em; font-size: 0.8125rem; color: var(--ink-dim); }
+    .lab-selftest { margin-top: var(--space-4); }
+    .lab-testcount { margin-left: var(--space-2); font: 600 0.8125rem var(--font-data); color: var(--phosphor); }
+    .lab-testlist { margin: var(--space-2) 0 0; padding-left: var(--space-5); font: 400 0.8125rem/1.5 var(--font-data); }
+    .lab-testlist li { margin-bottom: 2px; }
+    .lab-mark { display: inline-block; min-width: 3.5em; font-weight: 600; }
+    .lab-mark.pass { color: var(--phosphor); }
+    .lab-mark.fail { color: var(--danger); }
+
     /* Desktop: board and key legend left, one joined instrument rail right */
     @media (min-width: 1080px) {
       .rig {
         grid-template-columns: minmax(0, 1fr) 352px;
-        grid-template-areas: "head head" "board stats" "board scope" "board clock" "controls keys";
+        grid-template-areas: "head head" "board stats" "board scope" "board clock" "controls keys" "lab lab";
         column-gap: 20px;
         row-gap: 0;
       }
@@ -457,6 +498,79 @@
         <dt>Pause</dt><dd><kbd>P</kbd></dd>
         <dt>Reboot</dt><dd><kbd>R</kbd></dd>
       </dl>
+    </section>
+
+    <section class="sect lab" id="lab" aria-label="Circuit dynamics and bot policy lab">
+      <h2>Circuit Dynamics Lab</h2>
+      <div class="lab-controls">
+        <label class="lab-field" for="lab-seed">Seed
+          <input id="lab-seed" type="number" min="0" max="4294967295" step="1" value="7" inputmode="numeric" autocomplete="off" />
+        </label>
+        <label class="lab-field" for="lab-grid">Board
+          <select id="lab-grid">
+            <option value="standard" selected>Standard 32 x 22</option>
+            <option value="compact">Compact 20 x 14</option>
+            <option value="wide">Wide 44 x 26</option>
+          </select>
+        </label>
+        <label class="lab-field" for="lab-emp">EMP cadence
+          <select id="lab-emp">
+            <option value="0">0% off</option>
+            <option value="0.15">15% low</option>
+            <option value="0.3">30% medium</option>
+            <option value="0.45" selected>45% stock</option>
+            <option value="0.6">60% high</option>
+            <option value="0.9">90% storm</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn--primary" id="lab-run">Run comparison</button>
+      </div>
+      <p class="lab-digest-line">Brief sha256 <code class="lab-digest" id="lab-digest">pending</code></p>
+      <div class="lab-table-wrap">
+        <table class="lab-table" id="lab-table">
+          <caption class="sr-only">Five bot policies compared across four seeds at 250 ticks each</caption>
+          <thead>
+            <tr>
+              <th scope="col">Policy</th>
+              <th scope="col">Mean score</th>
+              <th scope="col">Best</th>
+              <th scope="col">Ticks</th>
+              <th scope="col">Alive</th>
+              <th scope="col">Captures</th>
+              <th scope="col">2x rate</th>
+              <th scope="col">EMP</th>
+              <th scope="col">Portals</th>
+              <th scope="col">Traces</th>
+            </tr>
+          </thead>
+          <tbody id="lab-tbody"></tbody>
+        </table>
+      </div>
+      <div class="lab-panels">
+        <div class="lab-panel">
+          <h3>Score per tick</h3>
+          <div class="lab-chart" id="lab-chart"></div>
+          <div class="lab-legend" id="lab-legend"></div>
+        </div>
+        <div class="lab-panel">
+          <h3>Capture and EMP field</h3>
+          <div class="lab-chart" id="lab-field"></div>
+        </div>
+      </div>
+      <div class="lab-export" role="group" aria-label="Export audited telemetry brief">
+        <button type="button" class="btn" id="lab-exp-json">JSON</button>
+        <button type="button" class="btn" id="lab-exp-csv">CSV</button>
+        <button type="button" class="btn" id="lab-exp-md">Markdown</button>
+        <button type="button" class="btn" id="lab-share">Copy share link</button>
+        <button type="button" class="btn" id="lab-verify">Verify brief</button>
+        <button type="button" class="btn" id="lab-tamper">Tamper demo</button>
+      </div>
+      <p class="lab-status" id="lab-status" role="status" aria-live="polite"></p>
+      <div class="lab-selftest">
+        <button type="button" class="btn" id="lab-selftest">Run self-tests</button>
+        <span class="lab-testcount" id="lab-testcount"></span>
+        <ol class="lab-testlist" id="lab-testlist"></ol>
+      </div>
     </section>
   </main>
 
@@ -867,6 +981,8 @@
 
     window.addEventListener("keydown", e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tgt = e.target;
+      if (tgt instanceof Element && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA" || tgt.tagName === "SELECT" || tgt.isContentEditable)) return;
       if (!keysEnabled && CHAR_CODES.has(e.code)) return;
       const name = KEYMAP[e.code];
       if (name) { e.preventDefault(); pushDir(name); return; }
@@ -1287,6 +1403,305 @@
 
     reset();
     requestAnimationFrame(loop);
+  })();
+  </script>
+  <script src="volt-lab.js"></script>
+  <script>
+  (() => {
+    "use strict";
+    const labSect = document.getElementById("lab");
+    if (!window.VoltLab) {
+      if (labSect) labSect.hidden = true;
+      return;
+    }
+    const VL = window.VoltLab;
+    const $ = id => document.getElementById(id);
+    const els = {
+      seed: $("lab-seed"), grid: $("lab-grid"), emp: $("lab-emp"), run: $("lab-run"),
+      digest: $("lab-digest"), tbody: $("lab-tbody"), chart: $("lab-chart"),
+      legend: $("lab-legend"), field: $("lab-field"),
+      expJson: $("lab-exp-json"), expCsv: $("lab-exp-csv"), expMd: $("lab-exp-md"),
+      share: $("lab-share"), verify: $("lab-verify"), tamper: $("lab-tamper"),
+      status: $("lab-status"), selftest: $("lab-selftest"),
+      testcount: $("lab-testcount"), testlist: $("lab-testlist")
+    };
+    const SEED_COUNT = 4, TICKS = 250;
+    const cssRoot = getComputedStyle(document.documentElement);
+    const tok = n => cssRoot.getPropertyValue(n).trim();
+    const T = {
+      mask: tok("--mask-900"), grat: tok("--scope-grat"), major: tok("--scope-grat-major"),
+      phosphor: tok("--phosphor"), phosphorDim: tok("--phosphor-dim"),
+      copperHi: tok("--copper-hi"), pos: tok("--pos"), neg: tok("--neg"),
+      portalA: tok("--portal-a"), portalB: tok("--portal-b"), danger: tok("--danger"),
+      fontData: tok("--font-data")
+    };
+    const COLORS = {
+      "naive-greedy": T.phosphor,
+      "polarity-hunter": T.pos,
+      "emp-absorber": T.portalB,
+      "portal-router": T.portalA,
+      "overclock-combo": T.neg
+    };
+
+    const state = {
+      seed: VL.DEFAULT_SEED,
+      grid: "standard",
+      empCadence: VL.DEFAULT_EMP_CADENCE,
+      policy: VL.POLICIES[0].id
+    };
+    let matrix = null, brief = null;
+
+    const esc = s => String(s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const setStatus = msg => { els.status.textContent = msg; };
+
+    function readControls() {
+      state.seed = VL.normalizeSeed(els.seed.value);
+      state.grid = VL.normalizeGridId(els.grid.value);
+      const offered = Array.from(els.emp.options).map(o => Number(o.value));
+      const picked = Number(els.emp.value);
+      state.empCadence = offered.indexOf(picked) >= 0 ? picked : VL.DEFAULT_EMP_CADENCE;
+    }
+    function syncControls() {
+      els.seed.value = String(state.seed);
+      els.grid.value = state.grid;
+      const offered = Array.from(els.emp.options).map(o => Number(o.value));
+      if (offered.indexOf(state.empCadence) < 0) state.empCadence = VL.DEFAULT_EMP_CADENCE;
+      els.emp.value = String(state.empCadence);
+    }
+
+    function applyHash() {
+      const d = VL.decodeBookmarkHash(window.location.hash);
+      if (!d.ok) return false;
+      state.seed = d.state.s;
+      state.policy = d.state.p;
+      state.empCadence = d.state.e;
+      state.grid = d.state.g;
+      return true;
+    }
+    function writeHash() {
+      const h = VL.encodeBookmarkHash({
+        v: 1, s: state.seed, p: state.policy, e: state.empCadence, g: state.grid
+      });
+      if (h) history.replaceState(null, "", h);
+      return h;
+    }
+
+    function setActivePolicy(id) {
+      state.policy = VL.normalizePolicyId(id);
+      for (const tr of els.tbody.querySelectorAll("tr[data-policy]")) {
+        tr.setAttribute("aria-current", String(tr.dataset.policy === state.policy));
+      }
+      renderField();
+      writeHash();
+      const p = VL.getPolicyById(state.policy);
+      setStatus(`Active policy: ${p ? p.label : state.policy}.`);
+    }
+
+    function renderTable() {
+      const rows = matrix.summary.map(s => {
+        const p = VL.getPolicyById(s.policy);
+        const label = p ? p.label : s.policy;
+        const sel = s.policy === state.policy;
+        return `<tr data-policy="${esc(s.policy)}" tabindex="0" aria-current="${sel}">` +
+          `<td><span class="lab-swatch" style="background:${COLORS[s.policy] || T.phosphor}"></span>${esc(label)}</td>` +
+          `<td>${s.meanScore}</td><td>${s.bestScore}</td><td>${s.meanTicks}</td>` +
+          `<td>${Math.round(s.aliveRate * 100)}%</td><td>${s.captures}</td>` +
+          `<td>${Math.round(s.bonusRate * 100)}%</td><td>${s.empAbsorbed}</td>` +
+          `<td>${s.portalHops}</td><td>${s.traceCells}</td></tr>`;
+      }).join("");
+      els.tbody.innerHTML = rows;
+    }
+
+    function renderChart() {
+      const W = 640, H = 240, pl = 46, pr = 12, pt = 12, pb = 26;
+      const series = matrix.series, ticks = matrix.config.ticks;
+      let maxV = 10;
+      for (const k of Object.keys(series)) for (const v of series[k]) if (v > maxV) maxV = v;
+      const sx = i => pl + (i / ticks) * (W - pl - pr);
+      const sy = v => pt + (1 - v / maxV) * (H - pt - pb);
+      let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mean voltage score per tick for the five bot policies">`;
+      for (let f = 1; f <= 3; f++) {
+        const y = sy(maxV * f / 4).toFixed(1);
+        g += `<line x1="${pl}" y1="${y}" x2="${W - pr}" y2="${y}" stroke="${T.grat}" stroke-width="1"/>`;
+      }
+      g += `<text x="${pl - 6}" y="${(pt + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="${T.phosphorDim}">${Math.round(maxV)}</text>`;
+      g += `<text x="${pl - 6}" y="${sy(0).toFixed(1)}" text-anchor="end" font-size="9" fill="${T.phosphorDim}" dy="3">0</text>`;
+      g += `<text x="${sx(0).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="9" fill="${T.phosphorDim}">0</text>`;
+      g += `<text x="${sx(ticks).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="9" fill="${T.phosphorDim}">${ticks} ticks</text>`;
+      for (const p of VL.POLICIES) {
+        const ser = series[p.id] || [];
+        if (!ser.length) continue;
+        const step = Math.max(1, Math.floor(ser.length / 160));
+        const pts = [];
+        for (let i = 0; i < ser.length; i += step) {
+          pts.push(sx(i).toFixed(1) + "," + sy(ser[i]).toFixed(1));
+        }
+        pts.push(sx(ser.length - 1).toFixed(1) + "," + sy(ser[ser.length - 1]).toFixed(1));
+        const col = COLORS[p.id] || T.phosphor;
+        g += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`;
+        const lx = sx(ser.length - 1).toFixed(1), ly = sy(ser[ser.length - 1]).toFixed(1);
+        const fin = ser[ser.length - 1];
+        g += `<circle cx="${lx}" cy="${ly}" r="4.5" fill="${col}" tabindex="0" role="img" aria-label="${esc(p.label)} final mean score ${fin}">` +
+          `<title>${esc(p.label)}: mean score ${fin} at tick ${ser.length - 1}</title></circle>`;
+      }
+      g += "</svg>";
+      els.chart.innerHTML = g;
+      els.legend.innerHTML = VL.POLICIES.map(p =>
+        `<span><span class="lab-swatch" style="background:${COLORS[p.id] || T.phosphor}"></span>${esc(p.label)}</span>`
+      ).join("");
+    }
+
+    function renderField() {
+      const sim = VL.createSim({ seed: state.seed, grid: state.grid, empCadence: state.empCadence });
+      const pol = VL.getPolicyById(state.policy) || VL.POLICIES[0];
+      for (let i = 0; i < 40 && !sim.state.dead; i++) sim.step(pol.decide(sim.snapshot()));
+      const s = sim.state;
+      const cell = Math.max(8, Math.min(13, Math.floor(520 / s.gw), Math.floor(300 / s.gh)));
+      const W = s.gw * cell, H = s.gh * cell;
+      const cc = v => v * cell + cell / 2;
+      const head = s.snake[0];
+      const polCol = s.polarity > 0 ? T.pos : T.neg;
+      let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Board field at tick ${s.tick}: 3 tile magnetic capture radius, relays, orbs and EMP rings">`;
+      g += `<rect width="${W}" height="${H}" fill="${T.mask}"/>`;
+      for (let x = 0; x < s.gw; x++) for (let y = 0; y < s.gh; y++) {
+        g += `<circle cx="${cc(x)}" cy="${cc(y)}" r="0.8" fill="${T.grat}"/>`;
+      }
+      const R = VL.MAGNET_RADIUS;
+      g += `<polygon points="${cc(head.x + R)},${cc(head.y)} ${cc(head.x)},${cc(head.y + R)} ${cc(head.x - R)},${cc(head.y)} ${cc(head.x)},${cc(head.y - R)}" ` +
+        `fill="none" stroke="${T.copperHi}" stroke-width="1" stroke-dasharray="4 3" opacity="0.75"/>`;
+      s.portals.forEach((p, i) => {
+        g += `<circle cx="${cc(p.x)}" cy="${cc(p.y)}" r="${cell * 0.45}" fill="none" stroke="${i ? T.portalB : T.portalA}" stroke-width="2"/>`;
+        g += `<circle cx="${cc(p.x)}" cy="${cc(p.y)}" r="${cell * 0.14}" fill="${T.mask}" stroke="${i ? T.portalB : T.portalA}" stroke-width="1"/>`;
+      });
+      for (const o of s.orbs) {
+        const col = o.polarity > 0 ? T.pos : T.neg;
+        const near = o.polarity !== s.polarity && Math.abs(head.x - o.x) + Math.abs(head.y - o.y) <= R;
+        if (near) {
+          g += `<line x1="${cc(o.x)}" y1="${cc(o.y)}" x2="${cc(head.x)}" y2="${cc(head.y)}" stroke="${col}" stroke-width="1" stroke-dasharray="2 2" opacity="0.6"/>`;
+        }
+        g += `<circle cx="${cc(o.x)}" cy="${cc(o.y)}" r="${cell * 0.34}" fill="${col}" tabindex="0" role="img" ` +
+          `aria-label="Capacitor orb, ${o.polarity > 0 ? "positive" : "negative"}, value ${o.value}, at ${o.x}, ${o.y}${near ? ", inside the magnetic radius" : ""}">` +
+          `<title>orb ${o.polarity > 0 ? "+" : "-"} value ${o.value} at ${o.x},${o.y}${near ? " (magnetized)" : ""}</title></circle>`;
+        g += `<text x="${cc(o.x)}" y="${(cc(o.y) + 2.5).toFixed(1)}" text-anchor="middle" font-size="7" font-weight="700" fill="${T.mask}" pointer-events="none">${o.polarity > 0 ? "+" : "-"}</text>`;
+      }
+      for (const r of s.rings) {
+        const col = r.polarity > 0 ? T.pos : T.neg;
+        g += `<circle cx="${cc(r.x)}" cy="${cc(r.y)}" r="${Math.max(2, r.r * cell).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" opacity="0.85" tabindex="0" role="img" ` +
+          `aria-label="EMP surge ring, ${r.polarity > 0 ? "positive" : "negative"}, radius ${r.r.toFixed(1)} at ${r.x}, ${r.y}">` +
+          `<title>EMP ${r.polarity > 0 ? "+" : "-"} radius ${r.r.toFixed(1)} of ${r.maxR} at ${r.x},${r.y}</title></circle>`;
+        g += `<circle cx="${cc(r.x)}" cy="${cc(r.y)}" r="${(r.maxR * cell).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 4" opacity="0.3"/>`;
+      }
+      if (!s.rings.length) {
+        const ex = { x: Math.floor(s.gw * 0.72), y: Math.floor(s.gh * 0.35) };
+        g += `<circle cx="${cc(ex.x)}" cy="${cc(ex.y)}" r="${(cell * 2.2).toFixed(1)}" fill="none" stroke="${T.danger}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.5" tabindex="0" role="img" ` +
+          `aria-label="Example EMP surge footprint; no live ring at tick ${s.tick}"><title>example EMP surge footprint; none live at tick ${s.tick}</title></circle>`;
+      }
+      s.snake.forEach((c, i) => {
+        if (i === 0) {
+          g += `<circle cx="${cc(c.x)}" cy="${cc(c.y)}" r="${cell * 0.42}" fill="${polCol}" tabindex="0" role="img" ` +
+            `aria-label="Snake head at ${c.x}, ${c.y}, ${s.polarity > 0 ? "positive" : "negative"} charge"><title>head ${c.x},${c.y} charge ${s.polarity > 0 ? "+" : "-"}</title></circle>`;
+        } else {
+          g += `<circle cx="${cc(c.x)}" cy="${cc(c.y)}" r="${cell * 0.3}" fill="${polCol}" opacity="${(0.85 - i * 0.08).toFixed(2)}"/>`;
+        }
+      });
+      g += "</svg>";
+      els.field.innerHTML = g;
+    }
+
+    function runComparison() {
+      readControls();
+      const seeds = [];
+      for (let i = 0; i < SEED_COUNT; i++) seeds.push((state.seed + i) >>> 0);
+      matrix = VL.runMatrix({ seeds, ticks: TICKS, grid: state.grid, empCadence: state.empCadence });
+      brief = VL.buildAuditBrief(matrix);
+      renderTable();
+      renderChart();
+      renderField();
+      els.digest.textContent = brief.auditDigest;
+      setStatus(`Compared ${VL.POLICIES.length} policies across ${seeds.length} seeds x ${TICKS} ticks on ${state.grid}.`);
+      writeHash();
+    }
+
+    function download(name, text, type) {
+      const blob = new Blob([text], { type });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    function copyText(t) {
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
+      const ta = document.createElement("textarea");
+      ta.value = t;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) { /* clipboard optional */ }
+      ta.remove();
+      return Promise.resolve();
+    }
+
+    els.expJson.addEventListener("click", () => {
+      download("snekvolt-brief.json", VL.exportJsonBrief(brief), "application/json");
+      setStatus(`JSON brief downloaded. sha256 ${brief.auditDigest.slice(0, 16)}...`);
+    });
+    els.expCsv.addEventListener("click", () => {
+      download("snekvolt-brief.csv", VL.exportCsvBrief(brief), "text/csv");
+      setStatus(`CSV brief downloaded. sha256 ${brief.auditDigest.slice(0, 16)}...`);
+    });
+    els.expMd.addEventListener("click", () => {
+      download("snekvolt-brief.md", VL.exportMarkdownBrief(brief), "text/markdown");
+      setStatus(`Markdown brief downloaded. sha256 ${brief.auditDigest.slice(0, 16)}...`);
+    });
+    els.share.addEventListener("click", () => {
+      const h = writeHash();
+      const url = location.href.split("#")[0] + h;
+      copyText(url).then(
+        () => setStatus(`Share link copied: ${h}`),
+        () => setStatus(`Share link: ${url}`)
+      );
+    });
+    els.verify.addEventListener("click", () => {
+      const r = VL.verifyAuditBrief(brief);
+      setStatus(r.ok
+        ? `Brief verified intact. sha256 ${r.actualDigest}`
+        : `Verification failed: ${r.reason}.`);
+    });
+    els.tamper.addEventListener("click", () => {
+      const t = VL.tamperAuditBrief(brief);
+      const r = VL.verifyAuditBrief(t);
+      setStatus(r.ok
+        ? "Tamper test failed: an altered copy still verified."
+        : `Tamper test passed: altered copy rejected (${r.reason}).`);
+    });
+    els.selftest.addEventListener("click", () => {
+      const res = VL.runLabSelfTests();
+      els.testcount.textContent = `${res.passed}/${res.total} checks pass`;
+      els.testlist.innerHTML = res.results.map(r =>
+        `<li><span class="lab-mark ${r.ok ? "pass" : "fail"}">${r.ok ? "PASS" : "FAIL"}</span>${esc(r.name)}</li>`
+      ).join("");
+      setStatus(res.ok ? "All lab self-tests passed." : "Some lab self-tests failed; see the list.");
+    });
+
+    els.run.addEventListener("click", runComparison);
+    [els.seed, els.grid, els.emp].forEach(c => c.addEventListener("change", runComparison));
+    els.tbody.addEventListener("click", e => {
+      const tr = e.target.closest("tr[data-policy]");
+      if (tr) setActivePolicy(tr.dataset.policy);
+    });
+    els.tbody.addEventListener("keydown", e => {
+      if (e.code !== "Enter" && e.code !== "Space") return;
+      const tr = e.target.closest("tr[data-policy]");
+      if (tr) { e.preventDefault(); setActivePolicy(tr.dataset.policy); }
+    });
+
+    applyHash();
+    syncControls();
+    runComparison();
   })();
   </script>
 </body>

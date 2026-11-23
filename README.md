@@ -28,3 +28,21 @@ python main.py
 ## Standalone Executables & Releases
 
 A prebuilt standalone executable (`snek-volt-win64.exe`) is published on the [GitHub Releases](https://github.com/draarivpatel-ui/snek-volt/releases/tag/v1.0.0) page, and an interactive browser build is live at `https://aariv.me/snek-volt/`.
+
+## Circuit Dynamics Lab (`volt-lab.js`)
+
+The browser build ships a deterministic telemetry lab below the game canvas. It reimplements the same board rules (32x22 toroidal grid, 3-tile magnetic pull, `2x` opposite-polarity captures, `1.75x` overclock accumulator, phase relay momentum, EMP absorb-vs-damage) as a seeded simulator, then races five bot policies across multiple seeds and ticks:
+
+- `naive-greedy`, `polarity-hunter`, `emp-absorber`, `portal-router`, `overclock-combo`
+- Per-policy mean and best voltage score, survival rate, `2x` capture rate, EMP absorbs, portal hops and overclock trace length, plus an SVG score-per-tick chart and a field diagram.
+- Audited exports: one cached SHA-256 digest-stamped brief feeds the on-page fingerprint, the JSON download, the CSV provenance header and the Markdown footer, with an interactive verify/tamper check.
+- `#sv=` bookmark hash round-trips the seed, active policy, EMP cadence and grid preset.
+- An in-page self-test runner reports 31 deterministic checks.
+
+## Tests
+
+```bash
+npm test
+```
+
+432 tests pass (Node `node:test` runner): the existing DOM smoke suite plus the `tests/volt-lab.test.js` suite covering SHA-256 known-answer vectors, seeded determinism, every board mechanic, all five policies, the comparator matrix, digest parity across export surfaces, tamper detection, formula-safe CSV escaping, and hostile `#sv=` input rejection.
