@@ -366,6 +366,12 @@
     .lab-table thead th { color: var(--ink-dim); font-weight: 600; }
     .lab-table tbody tr { cursor: pointer; }
     .lab-table tbody tr[aria-current="true"] { background: var(--raised); }
+    .lab-rowpick {
+      appearance: none; display: inline-flex; align-items: center; min-height: 32px;
+      margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: 4px;
+      color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer;
+    }
+    .lab-rowpick:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
     @media (hover: hover) { .lab-table tbody tr:hover { background: var(--raised-hover); } }
     .lab-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: var(--space-2); vertical-align: -1px; }
     .lab-panels { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }
@@ -402,7 +408,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      * { transition-duration: 0.01ms !important; transition-delay: 0s !important; animation: none !important; }
+      .btn, .led, .pol-badge, .overlay { transition: none !important; }
     }
   </style>
 </head>
@@ -415,7 +421,7 @@
       </div>
       <div class="toggles">
         <button type="button" class="btn" id="sound" role="switch" aria-checked="false"><span class="led" aria-hidden="true"></span><span id="sound-label">Sound off</span></button>
-        <button type="button" class="btn" id="keys" role="switch" aria-checked="true"><span class="led" aria-hidden="true"></span><span id="keys-label">Keys on</span></button>
+        <button type="button" class="btn" id="keys" role="switch" aria-checked="true"><span class="led" aria-hidden="true"></span><span id="keys-label">Character keys on</span></button>
         <button type="button" class="btn" id="pause" disabled>Pause</button>
       </div>
     </header>
@@ -717,7 +723,10 @@
         const d = Math.abs(hx - o.x) + Math.abs(hy - o.y);
         if (d <= 3 && d > 0 && o.polarity !== polarity) {
           const nx = o.x + Math.sign(hx - o.x), ny = o.y + Math.sign(hy - o.y);
-          if (!PORTALS.some(p => p.x === nx && p.y === ny)) { o.x = nx; o.y = ny; }
+          const portalHit = PORTALS.some(p => p.x === nx && p.y === ny);
+          const orbHit = orbs.some(other => other !== o && other.x === nx && other.y === ny);
+          const bodyHit = snake.slice(1).some(seg => seg.x === nx && seg.y === ny);
+          if (!portalHit && !orbHit && !bodyHit) { o.x = nx; o.y = ny; }
         }
       }
     }
@@ -820,7 +829,7 @@
       return {
         N, buf,
         get head() { return head; },
-        reset() { trans = []; amp = 10; sag = 0; },
+        reset() { trans = []; amp = 10; sag = 0; buf.fill(3300); head = 0; acc = 0; t = 0; },
         kick(type) { const k = KICKS[type]; if (k) trans.push({ t0: t, a: k.a, tau: k.tau, f: k.f }); },
         update(dt, st) {
           acc += dt;
@@ -1339,7 +1348,7 @@
       setText(el.soundLabel, "snd", Sfx.on ? "Sound on" : "Sound off");
       const soundState = String(Sfx.on);
       if (el.sound.getAttribute("aria-checked") !== soundState) el.sound.setAttribute("aria-checked", soundState);
-      setText(el.keysLabel, "keys", keysEnabled ? "Keys on" : "Keys off");
+      setText(el.keysLabel, "keys", keysEnabled ? "Character keys on" : "Character keys off");
       const keysState = String(keysEnabled);
       if (el.keys.getAttribute("aria-checked") !== keysState) el.keys.setAttribute("aria-checked", keysState);
 
@@ -1491,7 +1500,10 @@
     function setActivePolicy(id) {
       state.policy = VL.normalizePolicyId(id);
       for (const tr of els.tbody.querySelectorAll("tr[data-policy]")) {
-        tr.setAttribute("aria-current", String(tr.dataset.policy === state.policy));
+        const current = tr.dataset.policy === state.policy;
+        tr.setAttribute("aria-current", String(current));
+        const pick = tr.querySelector(".lab-rowpick");
+        if (pick) pick.setAttribute("aria-pressed", String(current));
       }
       renderField();
       writeHash();
@@ -1504,8 +1516,8 @@
         const p = VL.getPolicyById(s.policy);
         const label = p ? p.label : s.policy;
         const sel = s.policy === state.policy;
-        return `<tr data-policy="${esc(s.policy)}" tabindex="0" aria-current="${sel}">` +
-          `<td><span class="lab-swatch" style="background:${COLORS[s.policy] || T.phosphor}"></span>${esc(label)}</td>` +
+        return `<tr data-policy="${esc(s.policy)}" aria-current="${sel}">` +
+          `<td><button type="button" class="lab-rowpick" aria-pressed="${sel}"><span class="lab-swatch" style="background:${COLORS[s.policy] || T.phosphor}"></span>${esc(label)}</button></td>` +
           `<td>${s.meanScore}</td><td>${s.bestScore}</td><td>${s.meanTicks}</td>` +
           `<td>${Math.round(s.aliveRate * 100)}%</td><td>${s.captures}</td>` +
           `<td>${Math.round(s.bonusRate * 100)}%</td><td>${s.empAbsorbed}</td>` +
@@ -1543,7 +1555,7 @@
         g += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`;
         const lx = sx(ser.length - 1).toFixed(1), ly = sy(ser[ser.length - 1]).toFixed(1);
         const fin = ser[ser.length - 1];
-        g += `<circle cx="${lx}" cy="${ly}" r="4.5" fill="${col}" tabindex="0" role="img" aria-label="${esc(p.label)} final mean score ${fin}">` +
+        g += `<circle cx="${lx}" cy="${ly}" r="4.5" fill="${col}" aria-label="${esc(p.label)} final mean score ${fin}">` +
           `<title>${esc(p.label)}: mean score ${fin} at tick ${ser.length - 1}</title></circle>`;
       }
       g += "</svg>";
@@ -1581,26 +1593,26 @@
         if (near) {
           g += `<line x1="${cc(o.x)}" y1="${cc(o.y)}" x2="${cc(head.x)}" y2="${cc(head.y)}" stroke="${col}" stroke-width="1" stroke-dasharray="2 2" opacity="0.6"/>`;
         }
-        g += `<circle cx="${cc(o.x)}" cy="${cc(o.y)}" r="${cell * 0.34}" fill="${col}" tabindex="0" role="img" ` +
+        g += `<circle cx="${cc(o.x)}" cy="${cc(o.y)}" r="${cell * 0.34}" fill="${col}" ` +
           `aria-label="Capacitor orb, ${o.polarity > 0 ? "positive" : "negative"}, value ${o.value}, at ${o.x}, ${o.y}${near ? ", inside the magnetic radius" : ""}">` +
           `<title>orb ${o.polarity > 0 ? "+" : "-"} value ${o.value} at ${o.x},${o.y}${near ? " (magnetized)" : ""}</title></circle>`;
         g += `<text x="${cc(o.x)}" y="${(cc(o.y) + 2.5).toFixed(1)}" text-anchor="middle" font-size="7" font-weight="700" fill="${T.mask}" pointer-events="none">${o.polarity > 0 ? "+" : "-"}</text>`;
       }
       for (const r of s.rings) {
         const col = r.polarity > 0 ? T.pos : T.neg;
-        g += `<circle cx="${cc(r.x)}" cy="${cc(r.y)}" r="${Math.max(2, r.r * cell).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" opacity="0.85" tabindex="0" role="img" ` +
+        g += `<circle cx="${cc(r.x)}" cy="${cc(r.y)}" r="${Math.max(2, r.r * cell).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" opacity="0.85" ` +
           `aria-label="EMP surge ring, ${r.polarity > 0 ? "positive" : "negative"}, radius ${r.r.toFixed(1)} at ${r.x}, ${r.y}">` +
           `<title>EMP ${r.polarity > 0 ? "+" : "-"} radius ${r.r.toFixed(1)} of ${r.maxR} at ${r.x},${r.y}</title></circle>`;
         g += `<circle cx="${cc(r.x)}" cy="${cc(r.y)}" r="${(r.maxR * cell).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 4" opacity="0.3"/>`;
       }
       if (!s.rings.length) {
         const ex = { x: Math.floor(s.gw * 0.72), y: Math.floor(s.gh * 0.35) };
-        g += `<circle cx="${cc(ex.x)}" cy="${cc(ex.y)}" r="${(cell * 2.2).toFixed(1)}" fill="none" stroke="${T.danger}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.5" tabindex="0" role="img" ` +
+        g += `<circle cx="${cc(ex.x)}" cy="${cc(ex.y)}" r="${(cell * 2.2).toFixed(1)}" fill="none" stroke="${T.danger}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.5" ` +
           `aria-label="Example EMP surge footprint; no live ring at tick ${s.tick}"><title>example EMP surge footprint; none live at tick ${s.tick}</title></circle>`;
       }
       s.snake.forEach((c, i) => {
         if (i === 0) {
-          g += `<circle cx="${cc(c.x)}" cy="${cc(c.y)}" r="${cell * 0.42}" fill="${polCol}" tabindex="0" role="img" ` +
+          g += `<circle cx="${cc(c.x)}" cy="${cc(c.y)}" r="${cell * 0.42}" fill="${polCol}" ` +
             `aria-label="Snake head at ${c.x}, ${c.y}, ${s.polarity > 0 ? "positive" : "negative"} charge"><title>head ${c.x},${c.y} charge ${s.polarity > 0 ? "+" : "-"}</title></circle>`;
         } else {
           g += `<circle cx="${cc(c.x)}" cy="${cc(c.y)}" r="${cell * 0.3}" fill="${polCol}" opacity="${(0.85 - i * 0.08).toFixed(2)}"/>`;
@@ -1693,12 +1705,6 @@
       const tr = e.target.closest("tr[data-policy]");
       if (tr) setActivePolicy(tr.dataset.policy);
     });
-    els.tbody.addEventListener("keydown", e => {
-      if (e.code !== "Enter" && e.code !== "Space") return;
-      const tr = e.target.closest("tr[data-policy]");
-      if (tr) { e.preventDefault(); setActivePolicy(tr.dataset.policy); }
-    });
-
     applyHash();
     syncControls();
     runComparison();

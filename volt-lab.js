@@ -29,7 +29,6 @@
   const BOOKMARK_VERSION = 1;
   const B64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const B64URL_RE = /^[A-Za-z0-9_-]+$/;
-  const B64URL_CUT_RE = /[^A-Za-z0-9_-]/;
   const BLOCKED_STATE_KEYS = ['__proto__', 'prototype', 'constructor'];
 
   /* Board rules mirrored from index.html (16 MHz reference clock). */
@@ -57,6 +56,8 @@
   const DEFAULT_SEED = 7;
   const DEFAULT_TICKS = 250;
   const MAX_TICKS = 5000;
+  const MAX_MATRIX_SEEDS = 64;
+  const MAX_BRIEF_CACHE = 32;
   const DEFAULT_EMP_CADENCE = 0.45;
 
   const GRID_PRESETS = Object.freeze([
@@ -210,6 +211,7 @@
   function normalizeSeed(v, dflt) {
     const fallback = dflt === undefined ? DEFAULT_SEED : dflt;
     if (typeof v !== 'number' && typeof v !== 'string') return fallback;
+    if (typeof v === 'string' && v.trim() === '') return fallback;
     const n = Number(v);
     if (!Number.isFinite(n)) return fallback;
     return n >>> 0;
@@ -346,7 +348,10 @@
         if (d <= MAGNET_RADIUS && d > 0 && o.polarity !== state.polarity) {
           const nx = o.x + Math.sign(hx - o.x);
           const ny = o.y + Math.sign(hy - o.y);
-          if (!portals.some((p) => p.x === nx && p.y === ny)) {
+          const portalHit = portals.some((p) => p.x === nx && p.y === ny);
+          const orbHit = state.orbs.some((other) => other !== o && other.x === nx && other.y === ny);
+          const bodyHit = state.snake.slice(1).some((s) => s.x === nx && s.y === ny);
+          if (!portalHit && !orbHit && !bodyHit) {
             o.x = nx;
             o.y = ny;
           }
@@ -785,7 +790,7 @@
     const o = (opts && typeof opts === 'object') ? opts : {};
     const conf = normalizeSimConfig(o);
     const ticks = normalizeTicks(o.ticks);
-    const rawSeeds = Array.isArray(o.seeds) && o.seeds.length ? o.seeds : [conf.seed];
+    const rawSeeds = Array.isArray(o.seeds) && o.seeds.length ? o.seeds.slice(0, MAX_MATRIX_SEEDS) : [conf.seed];
     const seeds = rawSeeds.map((s) => normalizeSeed(s));
     const policies = (Array.isArray(o.policyIds) && o.policyIds.length)
       ? o.policyIds.map((p) => normalizePolicyId(p, null)).filter(Boolean)
@@ -862,14 +867,15 @@
     return JSON.stringify(canonicalize(value));
   }
 
-  function deepFreeze(value) {
-    if (value && typeof value === 'object') {
-      for (const k of Object.keys(value)) {
-        if (Object.prototype.hasOwnProperty.call(value, k)) deepFreeze(value[k]);
-      }
-      return Object.freeze(value);
+  function deepFreeze(value, seen) {
+    if (!value || typeof value !== 'object') return value;
+    const visited = seen || new Set();
+    if (visited.has(value)) return value;
+    visited.add(value);
+    for (const k of Object.keys(value)) {
+      if (Object.prototype.hasOwnProperty.call(value, k)) deepFreeze(value[k], visited);
     }
-    return value;
+    return Object.freeze(value);
   }
 
   function stripDigest(brief) {
@@ -892,7 +898,7 @@
     const summary = m && Array.isArray(m.summary) ? m.summary : [];
     const rows = m && Array.isArray(m.rows) ? m.rows : [];
     const series = m && m.series && typeof m.series === 'object' ? m.series : {};
-    return {
+    return canonicalize({
       format: BRIEF_FORMAT,
       tool: 'snek-volt-lab',
       labVersion: LAB_VERSION,
@@ -912,7 +918,7 @@
         tickDt: TICK_DT
       },
       disclosure: BRIEF_DISCLOSURE
-    };
+    });
   }
 
   const briefCache = new Map();
@@ -930,6 +936,9 @@
       auditDigest: sha256Hex(BRIEF_FORMAT + '|' + key)
     }));
     briefCache.set(key, stamped);
+    if (briefCache.size > MAX_BRIEF_CACHE) {
+      briefCache.delete(briefCache.keys().next().value);
+    }
     return stamped;
   }
 
@@ -1111,6 +1120,11 @@
       vals.push(B64URL_ALPHABET.indexOf(token[i]));
     }
     if (vals.length % 4 === 1) return null;
+    const rem = vals.length % 4;
+    if ((rem === 2 && (vals[vals.length - 1] & 0x0f) !== 0) ||
+      (rem === 3 && (vals[vals.length - 1] & 0x03) !== 0)) {
+      return null;
+    }
     const bytes = [];
     for (let i = 0; i < vals.length; i += 4) {
       const a = vals[i];
@@ -1137,7 +1151,8 @@
     }
     if (!Object.prototype.hasOwnProperty.call(raw, 'v') || raw.v !== BOOKMARK_VERSION) return null;
     if (!Object.prototype.hasOwnProperty.call(raw, 's')) return null;
-    const seed = Number(raw.s);
+    if (typeof raw.s !== 'number') return null;
+    const seed = raw.s;
     if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xFFFFFFFF) return null;
     const out = {
       v: BOOKMARK_VERSION,
@@ -1176,9 +1191,7 @@
     if (idx < 0) {
       return { ok: false, reason: 'MISSING_PREFIX', state: null };
     }
-    let token = input.slice(idx + (input[idx] === '#' ? 1 : 0) + BOOKMARK_PREFIX.length);
-    const cut = token.search(B64URL_CUT_RE);
-    if (cut >= 0) token = token.slice(0, cut);
+    const token = input.slice(idx + (input[idx] === '#' ? 1 : 0) + BOOKMARK_PREFIX.length);
     if (!token || token.length > 4096 || !B64URL_RE.test(token)) {
       return { ok: false, reason: 'INVALID_TOKEN', state: null };
     }
@@ -1669,6 +1682,8 @@
     ORB_VALUES,
     DEFAULT_TICKS,
     MAX_TICKS,
+    MAX_MATRIX_SEEDS,
+    MAX_BRIEF_CACHE,
     DEFAULT_EMP_CADENCE,
     DEFAULT_SEED,
     GRID_PRESETS,

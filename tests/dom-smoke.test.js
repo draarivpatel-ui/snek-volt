@@ -65,6 +65,15 @@ test('CSS includes overflow-x clip, focus-visible ring, prefers-reduced-motion, 
   assert.match(css, /font-variant-numeric:\s*tabular-nums/);
 });
 
+test('reduced-motion support is intentional rather than a global transition kill', () => {
+  assert.ok(!/\*\s*{[^}]*transition-duration:\s*0\.01ms/.test(css), 'global 0.01ms transition kill is still present');
+  assert.match(css, /\.btn, \.led, \.pol-badge, \.overlay\s*{\s*transition:\s*none !important/);
+});
+
+test('rail reset restores a flat trace buffer, sample cursor, and clock', () => {
+  assert.match(html, /reset\(\) {\s*trans = \[\]; amp = 10; sag = 0; buf\.fill\(3300\); head = 0; acc = 0; t = 0;\s*}/);
+});
+
 test('repository contains zero em-dashes, en-dashes, emojis, or personal contact leaks', () => {
   const dashRegex = /[\u2013\u2014]/;
   const emojiRegex = /[\u{1F300}-\u{1FAFF}]/u;
@@ -96,6 +105,21 @@ test('WCAG 2.1.4: character-key shortcuts can be switched off', () => {
   assert.match(html, /keysEnabled/);
   assert.match(html, /CHAR_CODES\s*=\s*new Set\(\[?"KeyW"/);
   assert.match(html, /!keysEnabled\s*&&\s*CHAR_CODES\.has\(e\.code\)/);
+});
+
+test('shortcut switch copy says character keys rather than implying all keys are off', () => {
+  assert.match(html, /Character keys on/);
+  assert.match(html, /Character keys off/);
+});
+
+test('policy picker exposes real buttons instead of focusable table rows', () => {
+  assert.match(html, /lab-rowpick/);
+  assert.ok(!/tabindex="0" aria-current/.test(html), 'table rows are still keyboard-focusable non-buttons');
+  assert.ok(!/tbody\.addEventListener\("keydown"/.test(html), 'keyboard behavior is still trapped on table rows');
+});
+
+test('lab SVG artifacts do not create inert keyboard stops', () => {
+  assert.ok(!/tabindex="0" role="img"/.test(html), 'focusable but non-actionable SVG nodes remain');
 });
 
 test('title stands alone: no tagline or helper paragraph under the h1', () => {

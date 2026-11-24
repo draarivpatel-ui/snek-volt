@@ -102,6 +102,12 @@ seedCases.forEach(([inp, want], i) => {
   });
 });
 
+test('normalizeSeed treats empty and whitespace-only strings as missing', () => {
+  assert.strictEqual(VL.normalizeSeed(''), VL.DEFAULT_SEED);
+  assert.strictEqual(VL.normalizeSeed('   '), VL.DEFAULT_SEED);
+  assert.strictEqual(VL.normalizeSeed('\t\n'), VL.DEFAULT_SEED);
+});
+
 const tickCases = [
   [250, 250], [0, 1], [-5, 5], [99999, VL.MAX_TICKS], [3.9, 3], ['100', 100],
   [NaN, VL.DEFAULT_TICKS], [Infinity, VL.DEFAULT_TICKS], [null, VL.DEFAULT_TICKS],
@@ -305,6 +311,28 @@ test('pulled orb never lands on a relay cell', () => {
   sim.state.orbs = [{ x: 4, y: 5, polarity: -1, value: 10 }];
   sim.step({ dir: 'right' });
   assert.deepStrictEqual([sim.state.orbs[0].x, sim.state.orbs[0].y], [4, 5]);
+});
+
+test('pulled orb never stacks on another orb', () => {
+  const sim = freshSim();
+  sim.state.polarity = 1;
+  sim.state.orbs = [
+    { x: 13, y: 11, polarity: -1, value: 10 },
+    { x: 12, y: 10, polarity: 1, value: 10 }
+  ];
+  sim.step({ dir: 'right' });
+  assert.deepStrictEqual([sim.state.orbs[0].x, sim.state.orbs[0].y], [13, 11]);
+  assert.deepStrictEqual([sim.state.orbs[1].x, sim.state.orbs[1].y], [12, 10]);
+});
+
+test('pulled orb never enters the non-head snake body', () => {
+  const sim = freshSim();
+  sim.state.snake = [{ x: 10, y: 10 }, { x: 11, y: 10 }, { x: 12, y: 10 }, { x: 12, y: 11 }];
+  sim.state.dir = { x: 0, y: -1 };
+  sim.state.polarity = 1;
+  sim.state.orbs = [{ x: 10, y: 11, polarity: -1, value: 10 }];
+  sim.step({ dir: 'up' });
+  assert.deepStrictEqual([sim.state.orbs[0].x, sim.state.orbs[0].y], [10, 11]);
 });
 
 test('orb pulled onto the head cell is captured the same step', () => {
@@ -735,6 +763,14 @@ test('runMatrix filters mixed valid and invalid policy ids', () => {
   assert.deepStrictEqual(m.config.policies, ['naive-greedy']);
 });
 
+test('runMatrix clamps hostile seed fanout to the documented maximum', () => {
+  const seeds = Array.from({ length: VL.MAX_MATRIX_SEEDS + 9 }, (_, i) => i);
+  const m = VL.runMatrix({ seeds, ticks: 1 });
+  assert.strictEqual(m.ok, true);
+  assert.strictEqual(m.config.seeds.length, VL.MAX_MATRIX_SEEDS);
+  assert.strictEqual(m.rows.length, VL.MAX_MATRIX_SEEDS * VL.POLICY_IDS.length);
+});
+
 /* ==================== Canonical JSON + digest + brief ==================== */
 
 test('canonicalJson sorts keys and drops functions and undefined', () => {
@@ -778,6 +814,17 @@ test('brief cache returns the same frozen object for the same state key', () => 
   assert.ok(Object.isFrozen(a));
   assert.ok(Object.isFrozen(a.config));
   assert.ok(Object.isFrozen(a.summary));
+});
+
+test('brief cache evicts oldest entries once the cap is exceeded', () => {
+  const seed = 612000;
+  const first = VL.buildAuditBrief(VL.runMatrix({ seeds: [seed], ticks: 1 }));
+  for (let i = 1; i <= VL.MAX_BRIEF_CACHE + 3; i++) {
+    VL.buildAuditBrief(VL.runMatrix({ seeds: [seed + i], ticks: 1 }));
+  }
+  const again = VL.buildAuditBrief(VL.runMatrix({ seeds: [seed], ticks: 1 }));
+  assert.notStrictEqual(again, first);
+  assert.strictEqual(VL.verifyAuditBrief(again).ok, true);
 });
 
 test('brief payload embeds determinism proof over the episode rows', () => {
@@ -837,6 +884,24 @@ test('tamperAuditBrief falls back to tool-field edit when rows are absent', () =
 test('deepFreeze makes the brief immutable', () => {
   const brief = VL.buildAuditBrief(VL.runMatrix({ seeds: [8], ticks: 30 }));
   assert.throws(() => { 'use strict'; brief.tool = 'hax'; }, TypeError);
+});
+
+test('deepFreeze survives circular references without recursion overflow', () => {
+  const a = { x: 1 };
+  a.self = a;
+  const frozen = VL.deepFreeze(a);
+  assert.strictEqual(frozen, a);
+  assert.ok(Object.isFrozen(a));
+});
+
+test('buildAuditBrief canonicalizes circular matrix input without freezing the source', () => {
+  const m = VL.runMatrix({ seeds: [8], ticks: 30 });
+  m.rows[0].self = m.rows[0];
+  const brief = VL.buildAuditBrief(m);
+  assert.match(brief.auditDigest, /^[0-9a-f]{64}$/);
+  assert.strictEqual(VL.verifyAuditBrief(brief).ok, true);
+  assert.strictEqual(brief.rows[0].self, null);
+  assert.ok(!Object.isFrozen(m.rows[0]), 'source matrix row was frozen as a side effect');
 });
 
 /* ==================== Exports ==================== */
@@ -977,6 +1042,22 @@ test('#sv= normalization ignores unknown extra keys', () => {
   assert.ok(!('extra' in d.state) && !('z' in d.state), 'extra keys leaked into state');
 });
 
+test('#sv= seed requires a real number, not a numeric-looking or boolean value', () => {
+  for (const s of ['7', true, false]) {
+    assert.strictEqual(VL.normalizeBookmarkState({ v: 1, s }), null, `accepted ${typeof s}`);
+    assert.strictEqual(VL.encodeBookmarkHash({ v: 1, s }), null, `encoded ${typeof s}`);
+  }
+});
+
+test('#sv= rejects trailing characters after the token', () => {
+  const h = VL.encodeBookmarkHash({ v: 1, s: 9, p: 'portal-router' });
+  for (const suffix of ['!!!', '&x=1', '/extra']) {
+    const d = VL.decodeBookmarkHash(h + suffix);
+    assert.strictEqual(d.ok, false, `accepted suffix ${suffix}`);
+    assert.strictEqual(d.state, null);
+  }
+});
+
 test('b64url text codec round-trips arbitrary utf8', () => {
   for (const s of ['a', 'sv state', 'caf\u00e9', '\u00fcber-volt', 'line\nbreak']) {
     assert.strictEqual(VL.b64urlDecodeText(VL.b64urlEncodeText(s)), s, `round-trip ${JSON.stringify(s)}`);
@@ -987,6 +1068,14 @@ test('b64url decoder rejects malformed tokens', () => {
   for (const t of ['', '!!!', 'A', null, 5, 'A'.repeat(5000), 'ab=c']) {
     assert.strictEqual(VL.b64urlDecodeText(t), null, `accepted ${String(t).slice(0, 20)}`);
   }
+});
+
+test('b64url decoder requires canonical zero padding bits', () => {
+  assert.strictEqual(VL.b64urlDecodeText('AA'), '\0');
+  assert.strictEqual(VL.b64urlDecodeText('AAA'), '\0\0');
+  assert.strictEqual(VL.b64urlDecodeText('AB'), null);
+  assert.strictEqual(VL.b64urlDecodeText('AAB'), null);
+  assert.strictEqual(VL.b64urlDecodeText('AAC'), null);
 });
 
 /* ==================== In-page self-test battery ==================== */

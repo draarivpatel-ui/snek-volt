@@ -131,6 +131,10 @@ class SnekVoltGame:
                 # through portals and can never eat them there.
                 if (nx, ny) in self.portals:
                     continue
+                orb_hit = any(other is not orb and (other["x"], other["y"]) == (nx, ny) for other in self.orbs)
+                body_hit = (nx, ny) in set(self.snake[1:])
+                if orb_hit or body_hit:
+                    continue
                 orb["x"], orb["y"] = nx, ny
 
     def step_grid(self):
