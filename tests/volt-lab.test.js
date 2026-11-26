@@ -778,9 +778,9 @@ test('canonicalJson sorts keys and drops functions and undefined', () => {
   assert.strictEqual(out, '{"a":2,"b":1}');
 });
 
-test('canonicalJson drops blocked prototype keys', () => {
+test('canonicalJson covers blocked prototype keys', () => {
   const obj = JSON.parse('{"a":1,"__proto__":{"x":1},"constructor":{"y":2}}');
-  assert.strictEqual(VL.canonicalJson(obj), '{"a":1}');
+  assert.strictEqual(VL.canonicalJson(obj), '{"__proto__":{"x":1},"a":1,"constructor":{"y":2}}');
 });
 
 test('canonicalJson survives circular references', () => {
@@ -951,7 +951,7 @@ const csvCases = [
   ['=CMD()', "'=CMD()"], ['+SUM(A1)', "'+SUM(A1)"], ['-10+1', "'-10+1"], ['@x', "'@x"],
   ['\t=1+1', "'\t=1+1"], ['\r=1', '"\'\r=1"'], ['plain', 'plain'], ['a,b', '"a,b"'],
   ['she said "hi"', '"she said ""hi"""'], ['line\nbreak', '"line\nbreak"'],
-  ['', ''], [null, ''], [undefined, ''], [123, '123'], ['  =x', '  =x'],
+  ['', ''], [null, ''], [undefined, ''], [123, '123'], ['  =x', "'  =x"],
   ['=cmd() and, more', '"\'=cmd() and, more"']
 ];
 csvCases.forEach(([inp, want], i) => {

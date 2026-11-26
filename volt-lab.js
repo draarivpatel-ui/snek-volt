@@ -847,11 +847,10 @@
       if (Array.isArray(value)) {
         out = value.map((v) => canonicalize(v, visited, d + 1));
       } else {
-        out = {};
+        out = Object.create(null);
         const keys = Object.keys(value).sort();
         for (const k of keys) {
           if (!Object.prototype.hasOwnProperty.call(value, k)) continue;
-          if (BLOCKED_STATE_KEYS.indexOf(k) >= 0) continue;
           const v = value[k];
           if (v === undefined || typeof v === 'function' || typeof v === 'symbol') continue;
           out[k] = canonicalize(v, visited, d + 1);
@@ -879,7 +878,7 @@
   }
 
   function stripDigest(brief) {
-    const out = {};
+    const out = Object.create(null);
     for (const k of Object.keys(brief)) {
       if (k !== 'auditDigest' && Object.prototype.hasOwnProperty.call(brief, k)) {
         out[k] = brief[k];
@@ -985,8 +984,12 @@
   /* ---------- Formula-safe CSV and export formats ---------- */
 
   function csvEscapeCell(value) {
-    let s = value === null || value === undefined ? '' : String(value);
-    const formulaStart = /^[=+\-@\t\r]/.test(s);
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+    let s = String(value);
+    const lead = (s.match(/^[\s\p{Cc}\p{Cf}\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe00-\ufe0f\ufeff]*/u) || [''])[0];
+    const rest = s.slice(lead.length);
+    const formulaStart = lead.length > 0 || /^[=+\-@]/.test(rest);
     const needsQuote = /[",\n\r]/.test(s);
     if (formulaStart) s = "'" + s;
     if (needsQuote) s = '"' + s.replace(/"/g, '""') + '"';
