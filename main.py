@@ -35,6 +35,20 @@ EMP_COLOR = (239, 68, 68)
 TRACE_COLOR = (16, 185, 129)
 
 
+def torus_axis_delta(start, end, size):
+    delta = end - start
+    half = size / 2
+    if delta > half:
+        delta -= size
+    elif delta < -half:
+        delta += size
+    return delta
+
+
+def torus_manhattan(ax, ay, bx, by):
+    return abs(torus_axis_delta(ax, bx, GRID_W)) + abs(torus_axis_delta(ay, by, GRID_H))
+
+
 def load_or_build_sprite(name, color, size=CELL):
     path = os.path.join(os.path.dirname(__file__), "assets", name)
     if os.path.exists(path):
@@ -102,7 +116,7 @@ class SnekVoltGame:
         for _ in range(30):
             tx = random.randint(4, GRID_W - 5)
             ty = random.randint(4, GRID_H - 5)
-            if abs(tx - hx) + abs(ty - hy) >= 6:
+            if torus_manhattan(tx, ty, hx, hy) >= 6:
                 x, y = tx, ty
                 break
         if x is None:
@@ -118,15 +132,15 @@ class SnekVoltGame:
     def apply_magnetic_pull(self):
         hx, hy = self.snake[0]
         for orb in self.orbs:
-            dx = hx - orb["x"]
-            dy = hy - orb["y"]
+            dx = torus_axis_delta(orb["x"], hx, GRID_W)
+            dy = torus_axis_delta(orb["y"], hy, GRID_H)
             dist = abs(dx) + abs(dy)
             # Opposite polarity attracts within Manhattan distance 3
             if dist <= 3 and dist > 0 and orb["polarity"] != self.polarity:
                 step_x = 1 if dx > 0 else (-1 if dx < 0 else 0)
                 step_y = 1 if dy > 0 else (-1 if dy < 0 else 0)
-                nx = max(0, min(GRID_W - 1, orb["x"] + step_x))
-                ny = max(0, min(GRID_H - 1, orb["y"] + step_y))
+                nx = (orb["x"] + step_x) % GRID_W
+                ny = (orb["y"] + step_y) % GRID_H
                 # Orbs must never rest on a portal cell: the head teleports
                 # through portals and can never eat them there.
                 if (nx, ny) in self.portals:
@@ -201,7 +215,7 @@ class SnekVoltGame:
         hx, hy = self.snake[0]
         for ring in list(self.emp_rings):
             ring["radius"] += dt * 3.4
-            dist = math.hypot(hx - ring["x"], hy - ring["y"])
+            dist = math.hypot(torus_axis_delta(ring["x"], hx, GRID_W), torus_axis_delta(ring["y"], hy, GRID_H))
             if abs(dist - ring["radius"]) < 0.55:
                 if ring["polarity"] == self.polarity:
                     self.score += 20

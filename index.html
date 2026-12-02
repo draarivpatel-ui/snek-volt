@@ -736,6 +736,14 @@ body { padding: 0 !important; }
       "Digit1", "Digit2", "Digit3", "Numpad1", "Numpad2", "Numpad3"]);
 
     const rnd = n => Math.floor(Math.random() * n);
+    const torusAxisDelta = (from, to, size) => {
+      let delta = to - from;
+      const half = size / 2;
+      if (delta > half) delta -= size;
+      else if (delta < -half) delta += size;
+      return delta;
+    };
+    const torusManhattan = (ax, ay, bx, by) => Math.abs(torusAxisDelta(ax, bx, GW)) + Math.abs(torusAxisDelta(ay, by, GH));
 
     function reset() {
       const cx = GW >> 1, cy = GH >> 1;
@@ -767,7 +775,7 @@ body { padding: 0 !important; }
       const head = snake[0];
       for (let n = 0; n < 30; n++) {
         const x = 4 + rnd(GW - 8), y = 4 + rnd(GH - 8);
-        if (Math.abs(x - head.x) + Math.abs(y - head.y) >= 6) {
+        if (torusManhattan(x, y, head.x, head.y) >= 6) {
           rings.push({ x, y, r: 0.4, maxR: 4.8, polarity: Math.random() < 0.5 ? 1 : -1 });
           return;
         }
@@ -782,9 +790,10 @@ body { padding: 0 !important; }
 
     function pullOrbs(hx, hy) {
       for (const o of orbs) {
-        const d = Math.abs(hx - o.x) + Math.abs(hy - o.y);
+        const dx = torusAxisDelta(o.x, hx, GW), dy = torusAxisDelta(o.y, hy, GH);
+        const d = Math.abs(dx) + Math.abs(dy);
         if (d <= 3 && d > 0 && o.polarity !== polarity) {
-          const nx = o.x + Math.sign(hx - o.x), ny = o.y + Math.sign(hy - o.y);
+          const nx = (o.x + Math.sign(dx) + GW) % GW, ny = (o.y + Math.sign(dy) + GH) % GH;
           const portalHit = PORTALS.some(p => p.x === nx && p.y === ny);
           const orbHit = orbs.some(other => other !== o && other.x === nx && other.y === ny);
           const bodyHit = snake.slice(1).some(seg => seg.x === nx && seg.y === ny);
@@ -827,7 +836,7 @@ body { padding: 0 !important; }
       const h = snake[0];
       for (const ring of rings.slice()) {
         ring.r += dt * 3.4;
-        const d = Math.hypot(h.x - ring.x, h.y - ring.y);
+        const d = Math.hypot(torusAxisDelta(ring.x, h.x, GW), torusAxisDelta(ring.y, h.y, GH));
         if (Math.abs(d - ring.r) < 0.55) {
           rings.splice(rings.indexOf(ring), 1);
           if (ring.polarity === polarity) {
@@ -1268,7 +1277,7 @@ body { padding: 0 !important; }
       // Capacitor orbs: SMD electrolytic cans with a polarity sign.
       for (const o of orbs) {
         const x = cc(o.x), y = cc(o.y), col = o.polarity > 0 ? T.pos : T.neg, lo = o.polarity > 0 ? T.posLo : T.negLo;
-        const near = mode === "run" && o.polarity !== polarity && Math.abs(snake[0].x - o.x) + Math.abs(snake[0].y - o.y) <= 3;
+        const near = mode === "run" && o.polarity !== polarity && torusManhattan(snake[0].x, snake[0].y, o.x, o.y) <= 3;
         if (near) {
           bctx.save(); bctx.setLineDash([3, 4]); bctx.lineDashOffset = reduceMotion ? 0 : animT * 20;
           bctx.strokeStyle = col; bctx.lineWidth = 1.5; bctx.beginPath(); bctx.arc(x, y, 14, 0, Math.PI * 2); bctx.stroke(); bctx.restore();
@@ -1651,7 +1660,7 @@ body { padding: 0 !important; }
       });
       for (const o of s.orbs) {
         const col = o.polarity > 0 ? T.pos : T.neg;
-        const near = o.polarity !== s.polarity && Math.abs(head.x - o.x) + Math.abs(head.y - o.y) <= R;
+        const near = o.polarity !== s.polarity && VL.wrapDist(head.x, head.y, o.x, o.y, s.gw, s.gh) <= R;
         if (near) {
           g += `<line x1="${cc(o.x)}" y1="${cc(o.y)}" x2="${cc(head.x)}" y2="${cc(head.y)}" stroke="${col}" stroke-width="1" stroke-dasharray="2 2" opacity="0.6"/>`;
         }

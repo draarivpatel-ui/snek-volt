@@ -344,6 +344,28 @@ test('orb pulled onto the head cell is captured the same step', () => {
   assert.strictEqual(sim.state.score, 50);
 });
 
+test('magnetic pull crosses the toroidal edge instead of stopping at the seam', () => {
+  const sim = freshSim();
+  sim.state.snake = [{ x: 31, y: 10 }, { x: 30, y: 10 }, { x: 29, y: 10 }, { x: 28, y: 10 }];
+  sim.state.dir = { x: 0, y: 1 };
+  sim.state.polarity = 1;
+  sim.state.orbs = [{ x: 0, y: 13, polarity: -1, value: 10 }];
+  sim.step({ dir: 'down' });
+  assert.deepStrictEqual([sim.state.orbs[0].x, sim.state.orbs[0].y], [31, 12]);
+});
+
+test('matching EMP contact is measured across the toroidal edge', () => {
+  const sim = freshSim({ empCadence: 0 });
+  sim.state.snake = [{ x: 31, y: 10 }, { x: 30, y: 10 }, { x: 29, y: 10 }, { x: 28, y: 10 }];
+  sim.state.dir = { x: 0, y: 1 };
+  sim.state.polarity = 1;
+  sim.state.orbs = [];
+  sim.state.rings = [{ x: 1, y: 11, r: 1.6, maxR: 4.8, polarity: 1 }];
+  sim.step({ dir: 'down' });
+  assert.strictEqual(sim.state.empAbsorbed, 1);
+  assert.strictEqual(sim.state.rings.length, 0);
+});
+
 /* ---------- captures ---------- */
 
 for (const v of VL.ORB_VALUES) {

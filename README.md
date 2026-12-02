@@ -45,4 +45,4 @@ The browser build ships a deterministic telemetry lab below the game canvas. It 
 npm test
 ```
 
-453 tests pass (Node `node:test` runner): the existing DOM smoke suite plus the `tests/volt-lab.test.js` suite covering SHA-256 known-answer vectors, seeded determinism, every board mechanic, all five policies, the comparator matrix, digest parity across export surfaces, tamper detection, formula-safe CSV escaping, and hostile `#sv=` input rejection.
+455 tests pass (Node `node:test` runner): the existing DOM smoke suite plus the `tests/volt-lab.test.js` suite covering SHA-256 known-answer vectors, seeded determinism, every board mechanic, all five policies, the comparator matrix, digest parity across export surfaces, tamper detection, formula-safe CSV escaping, and hostile `#sv=` input rejection.

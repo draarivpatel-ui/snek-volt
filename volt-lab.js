@@ -271,6 +271,18 @@
 
   function cellKey(x, y) { return x + ',' + y; }
 
+  function torusAxisDelta(from, to, size) {
+    let delta = to - from;
+    const half = size / 2;
+    if (delta > half) delta -= size;
+    else if (delta < -half) delta += size;
+    return delta;
+  }
+
+  function torusManhattan(ax, ay, bx, by, gw, gh) {
+    return Math.abs(torusAxisDelta(ax, bx, gw)) + Math.abs(torusAxisDelta(ay, by, gh));
+  }
+
   function createSim(cfg) {
     const conf = normalizeSimConfig(cfg);
     const gw = conf.grid.w;
@@ -329,7 +341,7 @@
       for (let n = 0; n < EMP_TRIES; n++) {
         const x = 4 + rng.int(gw - 8);
         const y = 4 + rng.int(gh - 8);
-        if (Math.abs(x - head.x) + Math.abs(y - head.y) >= EMP_MIN_DIST) {
+        if (torusManhattan(x, y, head.x, head.y, gw, gh) >= EMP_MIN_DIST) {
           state.rings.push({ x, y, r: EMP_R0, maxR: EMP_MAX_R, polarity: rng() < 0.5 ? 1 : -1 });
           return;
         }
@@ -344,10 +356,12 @@
 
     function pullOrbs(hx, hy) {
       for (const o of state.orbs) {
-        const d = Math.abs(hx - o.x) + Math.abs(hy - o.y);
+        const dx = torusAxisDelta(o.x, hx, gw);
+        const dy = torusAxisDelta(o.y, hy, gh);
+        const d = Math.abs(dx) + Math.abs(dy);
         if (d <= MAGNET_RADIUS && d > 0 && o.polarity !== state.polarity) {
-          const nx = o.x + Math.sign(hx - o.x);
-          const ny = o.y + Math.sign(hy - o.y);
+          const nx = (o.x + Math.sign(dx) + gw) % gw;
+          const ny = (o.y + Math.sign(dy) + gh) % gh;
           const portalHit = portals.some((p) => p.x === nx && p.y === ny);
           const orbHit = state.orbs.some((other) => other !== o && other.x === nx && other.y === ny);
           const bodyHit = state.snake.slice(1).some((s) => s.x === nx && s.y === ny);
@@ -363,7 +377,7 @@
       const h = state.snake[0];
       for (const ring of state.rings.slice()) {
         ring.r += dt * EMP_GROWTH;
-        const d = Math.hypot(h.x - ring.x, h.y - ring.y);
+        const d = Math.hypot(torusAxisDelta(ring.x, h.x, gw), torusAxisDelta(ring.y, h.y, gh));
         if (Math.abs(d - ring.r) < EMP_HIT_WINDOW) {
           state.rings.splice(state.rings.indexOf(ring), 1);
           if (ring.polarity === state.polarity) {
