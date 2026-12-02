@@ -27,7 +27,7 @@ python main.py
 
 ## Standalone Executables & Releases
 
-A prebuilt standalone executable (`snek-volt-win64.exe`) is published on the [GitHub Releases](https://github.com/draarivpatel-ui/snek-volt/releases/tag/v1.0.0) page, and an interactive browser build is live at `https://aariv.me/snek-volt/`.
+A prebuilt standalone executable (`snek-volt-win64.exe`) is published on the [GitHub Releases](https://github.com/draarivpatel-ui/snek-volt/releases/tag/v1.0.0) page, and an interactive browser build is live at `https://aariv.xyz/snek-volt/`.
 
 ## Circuit Dynamics Lab (`volt-lab.js`)
 
