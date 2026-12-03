@@ -1,25 +1,29 @@
 name: Build Snek Volt Executables
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   build-windows:
+    name: build-windows
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - name: Install Pygame and PyInstaller
+      - name: Install pinned build dependencies
         run: |
-          pip install pygame-ce pyinstaller
-      - name: Build Windows .exe
+          python -m pip install pygame-ce==2.5.8 pyinstaller==6.22.3
+      - name: Build Windows executable
         run: |
           pyinstaller --onefile --noconsole --add-data "assets;assets" --name snek-volt-win64 main.py
       - name: Publish to GitHub Release v1.0.0
