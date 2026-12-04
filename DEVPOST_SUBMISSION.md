@@ -9,14 +9,14 @@ Snek Volt reinvents snake as an electromagnetic circuit game: flip charge polari
 - Live demo: <https://aariv.xyz/snek-volt/>
 - Repository: <https://github.com/draarivpatel-ui/snek-volt>
 
-## 60-second judge demo script
+## 30-second judge demo script
 
-- **0:00-0:08** Open the live demo and press **Energise board** on the overlay. Point out the real HUD: **Score**, **Best at 16 MHz**, **Length**, polarity state, and the **Overclock charge** meter.
-- **0:08-0:20** Steer with the on-screen direction pad or arrow keys. Press **Polarity** or Space to flip between Positive and Negative; opposite-charge capacitor orbs are pulled in within three tiles and pay double voltage.
-- **0:20-0:30** Hold **Overclock** or Shift to sprint at the documented approximately 1.75x grid rate while leaving conductive traces. Point to the charge meter draining and the simulated **Rail voltage** oscilloscope reacting with ripple.
-- **0:30-0:38** Mention the board hazards visible in play: paired phase relay portals preserve momentum and polarity, while EMP surge rings can either cost tail segments or pay a bonus when the snake polarity matches the ring.
-- **0:38-0:48** Scroll to **Circuit Dynamics Lab**. Keep seed `7`, board **Standard 32 x 22**, and EMP cadence **45% stock**, then press **Run comparison**. The table compares **Naive Greedy**, **Polarity Hunter**, **EMP Absorber**, **Portal Router**, and **Overclock Combo** across mean score, survival, captures, 2x rate, EMP absorbs, portals, and traces.
-- **0:48-1:00** Select a policy row to update the capture and EMP field diagram, then inspect the score-per-tick chart. Finish with **Verify brief**, **Tamper demo**, and **Run self-tests**, showing that the exported telemetry brief is digest-checked rather than decorative.
+- **0:00-0:05** Open the live demo and press the **Run 30s Judge Demo** 1-click button above the fold. The live proof card fills with the leading policy, mean voltage score, survival, captures, EMP outcome, relay hops, trace cells, and a verified sha256 digest computed by the deterministic board engine.
+- **0:05-0:10** Press **Energise board** on the overlay. Point out the real HUD: **Score**, **Best at 16 MHz**, **Length**, polarity state, and the **Overclock charge** meter.
+- **0:10-0:17** Steer with the on-screen direction pad or arrow keys. Press **Polarity** or Space to flip between Positive and Negative; opposite-charge capacitor orbs are pulled in within three tiles and pay double voltage.
+- **0:17-0:23** Hold **Overclock** or Shift to sprint at the documented approximately 1.75x grid rate while leaving conductive traces. Point to the charge meter draining and the simulated **Rail voltage** oscilloscope reacting with ripple.
+- **0:23-0:27** Mention the board hazards visible in play: paired phase relay portals preserve momentum and polarity, while EMP surge rings can either cost tail segments or pay a bonus when the snake polarity matches the ring.
+- **0:27-0:30** Scroll to **Circuit Dynamics Lab**. The same seeded comparison behind the 1-click proof card is already expanded in the table, chart, and field diagram; finish with **Verify brief** or **Tamper demo** to show that the exported telemetry is digest-checked rather than decorative.
 
 ## Inspiration
 

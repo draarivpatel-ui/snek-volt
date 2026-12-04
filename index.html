@@ -113,7 +113,7 @@
       padding: clamp(12px, 3vw, 32px);
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "head" "stats" "board" "controls" "scope" "clock" "keys" "lab";
+      grid-template-areas: "head" "hero" "stats" "board" "controls" "scope" "clock" "keys" "lab";
       row-gap: var(--space-3);
     }
 
@@ -201,6 +201,7 @@
     }
     .sect h2 small { font: 400 0.8125rem/1.2 var(--font-ui); color: var(--ink-dim); margin-left: var(--space-2); }
 
+    .hero { grid-area: hero; }
     .stats { grid-area: stats; }
     .board-area { grid-area: board; min-width: 0; }
     .controls { grid-area: controls; }
@@ -208,6 +209,66 @@
     .clock { grid-area: clock; }
     .keys { grid-area: keys; }
     .lab { grid-area: lab; }
+
+    /* Above-the-fold problem framing and judge proof */
+    .hero { display: grid; gap: var(--space-4); }
+    .hero-copy { min-width: 0; max-width: 76ch; }
+    .hero h2 { margin-bottom: var(--space-2); font-size: clamp(1.05rem, 2vw, 1.3rem); }
+    .hero-problem {
+      margin: 0;
+      color: var(--ink);
+      font-size: clamp(0.95rem, 1.6vw, 1.05rem);
+      line-height: 1.5;
+      text-wrap: balance;
+    }
+    .hero-problem strong { color: var(--copper-hi); }
+    .hero-action-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
+      margin-top: var(--space-4);
+    }
+    .hero-scenario { margin: 0; color: var(--ink-dim); font-size: 0.8125rem; max-width: 48ch; }
+    .judge-proof {
+      min-width: 0;
+      padding: var(--space-4);
+      background: var(--mask-900);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+    }
+    .judge-proof h3 { margin: 0 0 var(--space-2); font: 600 0.875rem/1.2 var(--font-ui); font-style: normal; }
+    .judge-proof p { margin: 0; color: var(--ink-dim); font-size: 0.875rem; }
+    .judge-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-2);
+      margin: var(--space-3) 0;
+    }
+    .judge-metrics div {
+      min-width: 0;
+      padding: var(--space-2);
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+    }
+    .judge-metrics dt { color: var(--ink-dim); font-size: 0.75rem; line-height: 1.2; }
+    .judge-metrics dd {
+      margin: var(--space-1) 0 0;
+      color: var(--ink);
+      font: 600 0.875rem/1.25 var(--font-data);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .judge-note { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+    .judge-note.is-verified { color: var(--phosphor); }
+    .judge-note.is-error { color: var(--danger); }
+    @media (min-width: 760px) {
+      .hero { grid-template-columns: minmax(0, 1.05fr) minmax(300px, 0.95fr); align-items: start; }
+    }
+    @media (max-width: 520px) {
+      .judge-metrics { grid-template-columns: minmax(0, 1fr); }
+    }
 
     /* Stats */
     .stats-grid {
@@ -396,11 +457,12 @@
     @media (min-width: 1080px) {
       .rig {
         grid-template-columns: minmax(0, 1fr) 352px;
-        grid-template-areas: "head head" "board stats" "board scope" "board clock" "controls keys" "lab lab";
+        grid-template-areas: "head head" "hero hero" "board stats" "board scope" "board clock" "controls keys" "lab lab";
         column-gap: 20px;
         row-gap: 0;
       }
       .board-area { align-self: start; }
+      .hero { margin-bottom: var(--space-3); }
       .stats, .scope, .clock, .keys { border-radius: 0; border-top-width: 0; }
       .stats { border-top-width: 1px; border-radius: var(--radius) var(--radius) 0 0; }
       .keys { border-radius: 0 0 var(--radius) var(--radius); }
@@ -489,6 +551,30 @@ body { padding: 0 !important; }
         <button type="button" class="btn" id="pause" disabled>Pause</button>
       </div>
     </header>
+
+    <section class="sect hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h2 id="hero-title">Judge the circuit, not the cosmetics</h2>
+        <p class="hero-problem"><strong>Problem:</strong> hackathon judges and players cannot quickly tell whether polarity, portals and EMP hazards truly change outcomes, so Snek Volt computes deterministic bot-policy voltage, survival, capture, EMP, relay and trace metrics from the real board rules.</p>
+        <div class="hero-action-row">
+          <button type="button" class="btn btn--primary" id="judge-run" aria-describedby="judge-scenario">Run 30s Judge Demo</button>
+          <p class="hero-scenario" id="judge-scenario">Fixed stock-board showcase: four seeded episodes, five policies, no network calls.</p>
+        </div>
+      </div>
+      <div class="judge-proof" id="judge-proof" role="status" aria-live="polite" aria-atomic="true">
+        <h3>Live proof card</h3>
+        <p id="judge-summary">Press the judge demo button to compute the showcase verdict with the deterministic board engine.</p>
+        <dl class="judge-metrics">
+          <div><dt>Leading policy</dt><dd id="judge-policy">pending</dd></div>
+          <div><dt>Mean voltage score</dt><dd id="judge-score">pending</dd></div>
+          <div><dt>Survival</dt><dd id="judge-alive">pending</dd></div>
+          <div><dt>Captures</dt><dd id="judge-captures">pending</dd></div>
+          <div><dt>EMP outcome</dt><dd id="judge-emp">pending</dd></div>
+          <div><dt>Routing proof</dt><dd id="judge-routing">pending</dd></div>
+        </dl>
+        <p class="judge-note" id="judge-digest">Digest pending.</p>
+      </div>
+    </section>
 
     <section class="sect stats" aria-label="Score and charge">
       <div class="stats-grid">
@@ -1505,7 +1591,12 @@ body { padding: 0 !important; }
       expJson: $("lab-exp-json"), expCsv: $("lab-exp-csv"), expMd: $("lab-exp-md"),
       share: $("lab-share"), verify: $("lab-verify"), tamper: $("lab-tamper"),
       status: $("lab-status"), selftest: $("lab-selftest"),
-      testcount: $("lab-testcount"), testlist: $("lab-testlist")
+      testcount: $("lab-testcount"), testlist: $("lab-testlist"),
+      judgeRun: $("judge-run"), judgeSummary: $("judge-summary"),
+      judgePolicy: $("judge-policy"), judgeScore: $("judge-score"),
+      judgeAlive: $("judge-alive"), judgeCaptures: $("judge-captures"),
+      judgeEmp: $("judge-emp"), judgeRouting: $("judge-routing"),
+      judgeDigest: $("judge-digest")
     };
     const SEED_COUNT = 4, TICKS = 250;
     const cssRoot = getComputedStyle(document.documentElement);
@@ -1695,6 +1786,64 @@ body { padding: 0 !important; }
       els.field.innerHTML = g;
     }
 
+    function runJudgeDemo() {
+      els.judgeRun.disabled = true;
+      els.judgeRun.textContent = "Running judge demo...";
+      els.judgeSummary.textContent = "Running five deterministic bot policies through the real board simulator.";
+      window.setTimeout(() => {
+        try {
+          const seeds = [];
+          for (let i = 0; i < SEED_COUNT; i++) seeds.push((VL.DEFAULT_SEED + i) >>> 0);
+          const demoMatrix = VL.runMatrix({
+            seeds,
+            ticks: TICKS,
+            grid: "standard",
+            empCadence: VL.DEFAULT_EMP_CADENCE
+          });
+          if (!demoMatrix.ok) throw new Error(demoMatrix.reason || "matrix failed");
+          const demoBrief = VL.buildAuditBrief(demoMatrix);
+          const verification = VL.verifyAuditBrief(demoBrief);
+          const ranked = demoMatrix.summary.slice().sort((a, b) => b.meanScore - a.meanScore);
+          const winner = ranked[0];
+          const baseline = demoMatrix.summary.find(s => s.policy === "naive-greedy") || ranked[ranked.length - 1];
+          const policy = VL.getPolicyById(winner.policy);
+          const baselinePolicy = VL.getPolicyById("naive-greedy");
+          const label = policy ? policy.label : winner.policy;
+          const baselineLabel = baselinePolicy ? baselinePolicy.label : "naive-greedy";
+          const seconds = TICKS * VL.TICK_DT;
+          const scoreDelta = winner.meanScore - baseline.meanScore;
+          const uplift = baseline.meanScore > 0 ? (scoreDelta / baseline.meanScore) * 100 : 0;
+          const verdict = winner.policy === "naive-greedy"
+            ? `${label} sets the baseline and still leads the policy field`
+            : baseline.meanScore > 0
+              ? `${label} beats ${baselineLabel} by ${uplift.toFixed(1)}% mean voltage`
+              : `${label} beats ${baselineLabel} by ${scoreDelta} points`;
+          els.judgeSummary.textContent = `${verdict} across ${winner.episodes} seeded ${seconds.toFixed(1)} s episodes on the stock board.`;
+          els.judgePolicy.textContent = label;
+          els.judgeScore.textContent = `${winner.meanScore} mean, ${winner.bestScore} best`;
+          els.judgeAlive.textContent = `${Math.round(winner.aliveRate * 100)}% across ${winner.episodes} episodes`;
+          els.judgeCaptures.textContent = `${winner.captures} total, ${Math.round(winner.bonusRate * 100)}% at 2x`;
+          els.judgeEmp.textContent = `${winner.empAbsorbed} absorbed, ${winner.empHits} hits`;
+          els.judgeRouting.textContent = `${winner.portalHops} relay hops, ${winner.traceCells} trace cells`;
+          els.judgeDigest.textContent = verification.ok
+            ? `sha256 ${demoBrief.auditDigest.slice(0, 20)}... verified intact`
+            : `Digest verification failed: ${verification.reason}`;
+          els.judgeDigest.classList.toggle("is-verified", verification.ok);
+          els.judgeDigest.classList.toggle("is-error", !verification.ok);
+          setStatus(`Judge demo complete. ${label} leads with mean score ${winner.meanScore}.`);
+        } catch (err) {
+          els.judgeSummary.textContent = "Judge demo could not complete in this browser.";
+          els.judgeDigest.textContent = "Digest unavailable.";
+          els.judgeDigest.classList.remove("is-verified");
+          els.judgeDigest.classList.add("is-error");
+          setStatus("Judge demo could not complete.");
+        } finally {
+          els.judgeRun.disabled = false;
+          els.judgeRun.textContent = "Run 30s Judge Demo";
+        }
+      }, 30);
+    }
+
     function runComparison() {
       readControls();
       const seeds = [];
@@ -1772,6 +1921,7 @@ body { padding: 0 !important; }
       setStatus(res.ok ? "All lab self-tests passed." : "Some lab self-tests failed; see the list.");
     });
 
+    els.judgeRun.addEventListener("click", runJudgeDemo);
     els.run.addEventListener("click", runComparison);
     [els.seed, els.grid, els.emp].forEach(c => c.addEventListener("change", runComparison));
     els.tbody.addEventListener("click", e => {
