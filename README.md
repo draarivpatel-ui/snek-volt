@@ -2,6 +2,10 @@
 
 An electromagnetic circuit snake game written in Python with Pygame (`pygame-ce`), featuring custom magnetic polarity mechanics, overclock dash traces, phase relay portals, and EMP surge rings.
 
+**Live demo:** <https://aariv.xyz/snek-volt/>
+
+**Devpost submission:** [DEVPOST_SUBMISSION.md](DEVPOST_SUBMISSION.md)
+
 ![Snek Volt Gameplay](snek_volt_gameplay.png)
 
 ## Custom Gameplay Mechanics
@@ -25,9 +29,11 @@ pip install -r requirements.txt
 python main.py
 ```
 
+For the browser build, open `index.html` or use the live demo linked above.
+
 ## Standalone Executables & Releases
 
-A prebuilt standalone executable (`snek-volt-win64.exe`) is published on the [GitHub Releases](https://github.com/draarivpatel-ui/snek-volt/releases/tag/v1.0.0) page, and an interactive browser build is live at `https://aariv.xyz/snek-volt/`.
+A prebuilt standalone executable (`snek-volt-win64.exe`) is published on the [GitHub Releases](https://github.com/draarivpatel-ui/snek-volt/releases/tag/v1.0.0) page.
 
 ## Circuit Dynamics Lab (`volt-lab.js`)
 
